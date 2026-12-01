@@ -52,7 +52,7 @@ function wallsFor(doors,hl){const a=[],L=HB+T/2;for(let d=0;d<4;d++){if(!doors[d
 
 let rooms,occ,res,cur,S,pl,deaths,nv,won,started=false,tm,shuf=null,msgT=0,startRoom,exitRoom,dying=null,fade=0,corr=null,mapRev=false,mapShow=0;
 let testMode=false,saved=null,testHall=null,testStart={x:0,y:0};
-let stalker=null;
+let coll=[],collSealed=0,lowerMode=false,low=null,up=null;
 let shk={t:0,d:1,m:0};
 function shake(d,m){shk={t:d,d,m}}
 const peeks=new Map();
@@ -98,7 +98,10 @@ if(l>.03){const dir=pr(p.s,0,1),h=hr(rr(p.s,p.o-p.w/2,-E,p.w,p.ml*l));tg(h,p.sha
 function pfx(S){S.fx.push(c=>{for(const p of S.u.p)c.fillRect(...rr(p.s,p.o-p.w/2-6,-E,p.w+12,14))})}
 const LN=[-160,-64,64,160];
 
-def('testhall',0,{});
+def('testhall',0,{build(S){const tp=S.room.tp;if(!tp)return;S.u={cd:0};
+S.fx.push(c=>{for(const[p,l]of[[tp.a,'TO END'],[tp.b,'TO START']]){const k=1+.06*Math.sin(S.t*4);c.lineWidth=5;c.beginPath();c.arc(p[0],p[1],38*k,0,7);c.stroke();c.lineWidth=3;c.setLineDash([6,6]);c.beginPath();c.arc(p[0],p[1],24,0,7);c.stroke();c.setLineDash([]);c.beginPath();c.arc(p[0],p[1],6,0,7);c.fill();c.font='bold 14px "Courier New",monospace';c.textAlign='center';c.fillText(l,p[0],p[1]-50)}})},
+update(S,dt){const tp=S.room.tp,u=S.u;if(!tp||S.peek)return;u.cd-=dt;if(u.cd>0)return;
+for(const[p,to]of[[tp.a,tp.sb],[tp.b,tp.sa]]){if(Math.hypot(pl.x-p[0],pl.y-p[1])<30){pl.x=to[0];pl.y=to[1];u.cd=.8;cam.x=S.room.px+pl.x;cam.y=S.room.py+pl.y;fade=.6;shake(.15,4);break}}}});
 def('empty',6,{});
 def('pillar',3,{chk:1,build(S,r){S.circ(0,0,r.i(24,42))}});
 def('scribble',3,{build(S,r){const st=[];for(let i=0;i<12;i++){let x=r.r(-190,190),y=r.r(-190,190);const p=[[x,y]];for(let k=r.i(3,6);k--;){x=cl(x+r.r(-60,60),-200,200);y=cl(y+r.r(-60,60),-200,200);p.push([x,y])}st.push(p)}
@@ -387,6 +390,55 @@ if(p>=.67&&u.pd!==n){u.pd=n;shake(.3,9);imp(pl.x,pl.y);if(n>=3){u.st='done';die(
 else{if(!u.cr){hold();if(mv(0,0,520)<1)u.cr=S.t}else{const q=S.t-u.cr;kk(Math.max(0,.5-q*.4),2);u.sc=1.15+.1*Math.sin(q*40);shake(.08,3);hold();pl.x+=R.r(-2,2);pl.y+=R.r(-2,2);if(q>1.3){u.st='done';die({k:'burst'})}}}}
 u.P=apose(u,u.c[0],u.c[1])}});
 
+/* ---- saw rails room ---- */
+def('sawrails',2,{build(S,r){const g=[-150,0,150],nodes=[];for(const y of g)for(const x of g)nodes.push([x,y]);
+let ed=[];for(let j=0;j<3;j++)for(let i=0;i<3;i++){const id=j*3+i;if(i<2)ed.push([id,id+1]);if(j<2)ed.push([id,id+3])}
+const conn=e=>{const seen=new Set([0]),st=[0];while(st.length){const a=st.pop();for(const q of e){const b=q[0]===a?q[1]:q[1]===a?q[0]:-1;if(b>=0&&!seen.has(b)){seen.add(b);st.push(b)}}}return seen.size===9};
+for(let k=r.i(2,5);k>0;k--){const i=r.i(0,ed.length-1),t=ed.filter((_,j)=>j!==i);if(conn(t))ed=t}
+const adj=id=>ed.filter(q=>q[0]===id||q[1]===id).map(q=>q[0]===id?q[1]:q[0]);
+const saws=[];for(let i=r.i(2,3);i>0;i--){const q=r.p(ed),f=r.c(.5);saws.push({a:f?q[0]:q[1],b:f?q[1]:q[0],t:r.r(0,1),sp:r.r(115,150),rot:0})}
+S.u={nodes,ed,adj,saws};
+S.fx.push(c=>{const u=S.u;c.lineCap='round';
+for(const q of u.ed){const a=u.nodes[q[0]],b=u.nodes[q[1]],h=a[1]===b[1];c.lineWidth=3;for(const o of[-5,5]){c.beginPath();c.moveTo(a[0]+(h?0:o),a[1]+(h?o:0));c.lineTo(b[0]+(h?0:o),b[1]+(h?o:0));c.stroke()}
+c.lineWidth=3;const n=Math.floor(150/22);for(let k=1;k<n;k++){const t=k/n,x=a[0]+(b[0]-a[0])*t,y=a[1]+(b[1]-a[1])*t;c.beginPath();c.moveTo(x-(h?0:8),y-(h?8:0));c.lineTo(x+(h?0:8),y+(h?8:0));c.stroke()}}
+for(const n of u.nodes)if(u.adj(u.nodes.indexOf(n)).length)c.fillRect(n[0]-9,n[1]-9,18,18);
+for(const s of u.saws){const a=u.nodes[s.a],b=u.nodes[s.b],x=a[0]+(b[0]-a[0])*s.t,y=a[1]+(b[1]-a[1])*s.t;c.lineWidth=4;c.beginPath();for(let k=0;k<8;k++){const an=s.rot+k*Math.PI/4;c.moveTo(x+Math.cos(an)*14,y+Math.sin(an)*14);c.lineTo(x+Math.cos(an+.2)*24,y+Math.sin(an+.2)*24);c.lineTo(x+Math.cos(an+.5)*14,y+Math.sin(an+.5)*14)}c.fill();c.stroke()}})},
+update(S,dt){const u=S.u;for(const s of u.saws){s.t+=s.sp*dt/150;s.rot+=dt*14;
+while(s.t>=1){s.t-=1;const from=s.a,at=s.b;let o=u.adj(at).filter(n=>n!==from);if(!o.length)o=[from];s.a=at;s.b=S.r.p(o)}
+const a=u.nodes[s.a],b=u.nodes[s.b];S.haz.push(tg(hc(a[0]+(b[0]-a[0])*s.t,a[1]+(b[1]-a[1])*s.t,16,1),{k:'push',d:nrm(b[0]-a[0],b[1]-a[1])}))}}});
+
+/* ---- spinning bridge room ---- */
+def('spinbridge',2,{build(S,r){const ds=S.room.doors;S.u={a:r.r(0,6.28),w:(r.c(.5)?1:-1)*r.r(.5,.65)};
+const land=d=>rr(d,-50,-E,100,62);
+const inLand=(x,y)=>{for(let d=0;d<4;d++){if(!ds[d])continue;const q=rr(d,-50,-E-30,100,92);if(x>=q[0]&&x<=q[0]+q[2]&&y>=q[1]&&y<=q[1]+q[3])return true}return false};
+const onBar=(x,y)=>{const c=Math.cos(S.u.a),s=Math.sin(S.u.a);return Math.abs(x*c+y*s)<215&&Math.abs(-x*s+y*c)<35};
+S.u.inLand=inLand;S.u.onBar=onBar;
+S.fk=(x,y)=>!(inLand(x,y)||Math.hypot(x,y)<46||onBar(x,y));
+S.fx.push(c=>{const u=S.u;c.save();c.beginPath();c.rect(-E,-E,2*E,2*E);c.clip();c.lineWidth=2;c.beginPath();for(let k=-2*E;k<2*E;k+=16){c.moveTo(-E+k,-E);c.lineTo(-E+k+2*E,E)}c.stroke();c.restore();
+c.fillStyle='#fff';c.lineWidth=6;for(let d=0;d<4;d++){if(!ds[d])continue;const q=land(d);c.fillRect(q[0],q[1],q[2],q[3]);c.strokeRect(q[0],q[1],q[2],q[3])}
+c.save();c.rotate(u.a);c.fillRect(-215,-35,430,70);c.lineWidth=8;c.strokeRect(-215,-35,430,70);c.lineWidth=3;c.setLineDash([12,10]);c.beginPath();c.moveTo(-195,0);c.lineTo(195,0);c.stroke();c.setLineDash([]);c.restore();
+c.lineWidth=6;c.beginPath();c.arc(0,0,46,0,7);c.fill();c.stroke();c.fillStyle='#000';c.beginPath();c.arc(0,0,8,0,7);c.fill()})},
+update(S,dt){const u=S.u,th=u.w*dt;
+if(!S.peek&&Math.abs(pl.x)<E&&Math.abs(pl.y)<E&&Math.hypot(pl.x,pl.y)>=46&&!u.inLand(pl.x,pl.y)&&u.onBar(pl.x,pl.y)){const c=Math.cos(th),s=Math.sin(th),x=pl.x,y=pl.y;pl.x=x*c-y*s;pl.y=x*s+y*c}
+u.a+=th}});
+
+/* ---- trapdoor room ---- */
+def('trapdoor',2,{build(S,r){S.u={x:r.i(-120,120),y:r.i(-120,120),t:0};
+S.fx.push(c=>{const u=S.u,k=cl(u.t,0,1),g=Math.round(153*(1-k));c.strokeStyle='rgb('+g+','+g+','+g+')';c.lineWidth=2;c.strokeRect(u.x-38,u.y-38,76,76);
+c.beginPath();c.moveTo(u.x-8,u.y);c.lineTo(u.x+8,u.y);c.stroke()})},
+update(S,dt){const u=S.u;if(S.peek||S.grace>0)return;
+const on=Math.abs(pl.x-u.x)<34&&Math.abs(pl.y-u.y)<34;
+if(on){u.t+=dt;if(u.t>.5)shake(.08,1+(u.t-.5)*5);
+if(u.t>=1){u.t=0;dropDown(u.x,u.y)}}
+else u.t=Math.max(0,u.t-dt*2)}});
+
+/* ---- stairs room (lower maze only) ---- */
+def('stairs',0,{build(S){S.fx.push(c=>{c.lineWidth=8;c.strokeRect(-60,-60,120,120);c.lineWidth=5;
+for(let i=-36;i<=36;i+=24){c.beginPath();c.moveTo(-60,i);c.lineTo(60,i);c.stroke()}
+c.lineWidth=7;c.beginPath();c.moveTo(0,46);c.lineTo(0,-46);c.moveTo(-16,-28);c.lineTo(0,-46);c.lineTo(16,-28);c.stroke();
+c.font='bold 24px "Courier New",monospace';c.textAlign='center';c.fillText('STAIRS',0,-92)})},
+update(S){if(S.peek||S.grace>0)return;if(Math.hypot(pl.x,pl.y)<34){if(lowerMode)climb();else if(S.t>(S.u.m||0)){say('Stairs (they only work from the lower maze - use a trapdoor first)',2.5);S.u.m=S.t+3}}}});
+
 /* ---------- world generation ---------- */
 const POOL=[];for(const n in TY)for(let i=0;i<TY[n].w;i++)POOL.push(n);
 function pickEmpties(){for(;;){const set=new Set();let k=0;while(set.size<GW*GH-NR&&k++<9000){const x=R.i(0,GW-1),y=R.i(0,GH-1);if(set.has(y*GW+x))continue;let adj=false;for(let d=0;d<4;d++){const nx=x+DX[d],ny=y+DY[d];if(set.has(ny*GW+nx))adj=true}if(adj)continue;set.add(y*GW+x)}
@@ -395,7 +447,7 @@ while(q.length){const c=q.pop(),x=c%GW,y=Math.floor(c/GW);for(let d=0;d<4;d++){c
 if(seen.size===free.length)return set}}
 function bfs(a){const d=new Map([[a,0]]),q=[a];while(q.length){const r=q.shift();for(let k=0;k<4;k++){if(!r.doors[k])continue;const n=nbr(r,k);if(n&&!d.has(n)){d.set(n,d.get(r)+1);q.push(n)}}}return d}
 function newGame(){
-const emp=pickEmpties();occ=[];res=[];rooms=[];peeks.clear();dying=null;shk.t=0;corr=null;mapRev=false;mapShow=0;testMode=false;saved=null;
+const emp=pickEmpties();occ=[];res=[];rooms=[];peeks.clear();dying=null;shk.t=0;corr=null;mapRev=false;mapShow=0;testMode=false;saved=null;lowerMode=false;low=null;up=null;
 for(let y=0;y<GH;y++){occ.push(Array(GW).fill(null));res.push(Array(GW).fill(false))}
 for(let y=0;y<GH;y++)for(let x=0;x<GW;x++)if(!emp.has(y*GW+x)){const r={cx:x,cy:y,px:x*PITCH,py:y*PITCH,doors:[0,0,0,0],type:'empty',seed:R.i(1,1e9),vis:false,mv:null,wf:null,ws:null,used:0};rooms.push(r);occ[y][x]=r}
 const seen=new Set([rooms[0]]),st=[rooms[0]];
@@ -408,7 +460,7 @@ for(const ty of['button','button','button','button','maprm','maprm']){for(;;){co
 startRoom=start;cur=start;start.vis=true;nv=1;deaths=0;won=false;tm=0;shuf=null;
 pl={x:0,y:0,flash:0};S=enter(cur,0,0);S.ex=0;S.ey=0;
 cam.x=cur.px;cam.y=cur.py;cam.ls=Math.log(sN());
-{const cand=rooms.filter(r=>r!==start&&r!==ex&&dist.get(r)>=Math.max(3,mx*.5));const sr=R.p(cand.length?cand:rooms.filter(r=>r!==start));stalker={room:sr,x:R.r(-120,120),y:R.r(-120,120),wake:25,stun:0,said:0,met:0}}
+coll=[];collSealed=0;pickCollapse(2);
 say('Find the exit.',3)}
 
 /* ---------- TEMPORARY test hallway (press E) ---------- */
@@ -423,11 +475,12 @@ for(let k=0;k<N;k++){wl.push([k*PITCH-DW-T,232,T,176]);wl.push([k*PITCH+DW,232,T
 const local=wl.map(r=>[r[0]-hall.px,r[1]-hall.py,r[2],r[3]]);
 hall.baseFn=()=>local;hall.wf=local;hall.ws=local;rooms.push(hall);
 names.forEach((n,k)=>{const r={cx:k,cy:0,px:k*PITCH,py:0,doors:n==='shifter'?[1,0,1,0]:[0,0,1,0],type:n,seed:R.i(1,1e9),vis:true,mv:null,wf:null,ws:null,used:0,testIdx:k};rooms.push(r);occ[0][k]=r;occ[1][k]=hall});
+hall.tp={a:[x0+170-hall.px,484-hall.py],b:[x1-170-hall.px,484-hall.py],sa:[x0+70-hall.px,484-hall.py],sb:[x1-70-hall.px,484-hall.py]};
 testHall=hall;testStart={x:x0+70-hall.px,y:484-hall.py};
 cur=hall;pl.x=testStart.x;pl.y=testStart.y;pl.flash=0;S=enter(hall,0,0);S.grace=.3;corr=null;shuf=null;mapShow=0;
 cam.x=hall.px+pl.x;cam.y=hall.py+pl.y;cam.ls=Math.log(sN())}
 function toTestStart(){corr=null;cur=testHall;pl.x=testStart.x;pl.y=testStart.y;S=enter(cur,0,0);S.grace=.9}
-function toggleTest(){if(dying||shuf||corr)return;
+function toggleTest(){if(dying||shuf||corr)return;if(lowerMode){say('Climb the stairs first (E is disabled in the lower maze)',2);return}
 if(!testMode){saved={rooms,occ,res,cur,S,pl:{x:pl.x,y:pl.y,flash:0},startRoom,exitRoom,mapRev,mapShow,peeks:Array.from(peeks),cam:{x:cam.x,y:cam.y,ls:cam.ls},nv};peeks.clear();testMode=true;buildTest();say('TEST HALLWAY - walk up into any room. Press E to return to the game.',3.5)}
 else{testMode=false;rooms=saved.rooms;occ=saved.occ;res=saved.res;cur=saved.cur;S=saved.S;pl=saved.pl;startRoom=saved.startRoom;exitRoom=saved.exitRoom;mapRev=saved.mapRev;mapShow=saved.mapShow;nv=saved.nv;peeks.clear();for(const kv of saved.peeks)peeks.set(kv[0],kv[1]);cam.x=saved.cam.x;cam.y=saved.cam.y;cam.ls=saved.cam.ls;saved=null;corr=null;say('Back to the game.',2)}}
 
@@ -448,7 +501,7 @@ if(u>=1){m.r.cx=m.tx;m.r.cy=m.ty;m.r.mv=null;m.r.px=m.tx*PITCH;m.r.py=m.ty*PITCH
 let tries=0;while(s.left>0&&s.act.length<18&&tries++<60){const ex=R.i(0,GW-1),ey=R.i(0,GH-1);if(occ[ey][ex]||res[ey][ex])continue;const d=R.i(0,3),fx=ex+DX[d],fy=ey+DY[d];if(fx<0||fy<0||fx>=GW||fy>=GH)continue;const r=occ[fy][fx];if(!r||r.mv)continue;
 if(r.last&&r.last[0]===ex&&r.last[1]===ey&&R.c(.7))continue;occ[ey][ex]=r;occ[fy][fx]=null;res[fy][fx]=true;r.last=[fx,fy];r.mv=1;s.act.push({r,fx,fy,tx:ex,ty:ey,t:0,dur:.38});s.left--}
 if(s.left<=0&&!s.act.length)s.ph='fix'}
-else if(s.ph==='fix'){if(!physOK()){s.left=40;s.ph='move';return}sanitize();snapStalker();peeks.clear();S=enter(cur,pl.x,pl.y);S.grace=.9;s.ph='in';s.t=0}
+else if(s.ph==='fix'){if(!physOK()){s.left=40;s.ph='move';return}sanitize();pickCollapse(2-collSealed);peeks.clear();S=enter(cur,pl.x,pl.y);S.grace=.9;s.ph='in';s.t=0}
 else if(s.ph==='in'){if(s.t>1.6){shuf=null;say('The rooms have rearranged.',2.5)}}}
 
 function win(){if(testMode){say('Exit reached! (test mode: no win screen)',1.5);return}if(won)return;won=true;document.querySelector('#ov h1').textContent='YOU ESCAPED';const m=Math.floor(tm/60),s=Math.floor(tm%60);
@@ -456,31 +509,62 @@ document.querySelectorAll('#ov p')[0].textContent='Time '+m+':'+String(s).padSta
 document.querySelectorAll('#ov p')[1].textContent='';document.querySelectorAll('#ov p')[2].textContent='The rooms will be completely different next time.';
 document.getElementById('go').textContent='CLICK OR PRESS R FOR A NEW MAZE';ov.style.display='flex'}
 
-/* ---------- the stalker (one per game) ---------- */
-function stalkNext(r){const dist=bfs(cur);let best=null,bd=1e9;for(let d=0;d<4;d++){if(!r.doors[d])continue;const n=nbr(r,d);if(!n||!dist.has(n))continue;const v=dist.get(n);if(v<bd){bd=v;best=d}}return best}
-function snapStalker(){const k=stalker;if(!k)return;k.x=cl(k.x,-E+30,E-30);k.y=cl(k.y,-E+30,E-30);k.stun=1.2;if(k.room===cur){k.x=pl.x>0?-170:170;k.y=pl.y>0?-170:170}}
-function updStalker(dt){const k=stalker;if(!k)return;
-if(k.wake>0){k.wake-=dt;if(k.wake<=0&&!k.said){k.said=1;say('Something is hunting you...',3)}return}
-if(k.stun>0){k.stun-=dt;return}
-const r=k.room,along=d=>k.x*DX[d]+k.y*DY[d],lat=d=>Math.abs(k.x*DY[d]-k.y*DX[d]);let tx=k.x,ty=k.y,d=null,chase=false;
-if(r===cur){if(!k.met){k.met=1;say('Something is in here with you.',2.2)}
-if(Math.abs(pl.x)<E&&Math.abs(pl.y)<E){tx=pl.x;ty=pl.y}
-else{for(let dd=0;dd<4;dd++){if(r.doors[dd]&&pl.x*DX[dd]+pl.y*DY[dd]>E-10){d=dd;break}}chase=true;if(d===null){tx=pl.x;ty=pl.y}}}
-else{d=stalkNext(r);if(d===null)return}
-if(d!==null){const a=along(d),l=lat(d);if(a<E-45||l>DW-10){tx=DX[d]*(E-40);ty=DY[d]*(E-40)}else if(chase){tx=pl.x;ty=pl.y}else{tx=DX[d]*430;ty=DY[d]*430}}
-const dx=tx-k.x,dy=ty-k.y,L=Math.hypot(dx,dy),st=Math.min(L,92*dt);if(L>1e-6){k.x+=dx/L*st;k.y+=dy/L*st}
-if(d!==null&&along(d)>=400){const n=nbr(k.room,d);if(n){k.x-=DX[d]*PITCH;k.y-=DY[d]*PITCH;k.room=n}}
-const sx=k.room.px+k.x,sy=k.room.py+k.y,qx=cur.px+pl.x,qy=cur.py+pl.y;
-if(S.grace<=0&&pl.flash<=.3&&Math.hypot(qx-sx,qy-sy)<24)die({k:'push',d:nrm(qx-sx,qy-sy)})}
-function drawStalker(c,sc){const k=stalker;if(!k||testMode||(corr&&k.room!==cur))return;const x=k.room.px+k.x,y=k.room.py+k.y,asleep=k.wake>0||k.stun>0,p=1+.06*Math.sin(tm*6);
-c.save();c.translate(x,y);c.fillStyle='#000';c.strokeStyle='#000';c.lineCap='round';
-c.lineWidth=5;for(let i=0;i<8;i++){const a=i*Math.PI/4+tm*.6,r0=asleep?23:24,r1=asleep?27:30+4*Math.sin(tm*9+i*2);c.beginPath();c.moveTo(Math.cos(a)*r0,Math.sin(a)*r0);c.lineTo(Math.cos(a)*r1,Math.sin(a)*r1);c.stroke()}
-c.rotate(Math.PI/4);c.fillRect(-16*p,-16*p,32*p,32*p);c.rotate(-Math.PI/4);
-c.fillStyle='#fff';c.strokeStyle='#fff';c.lineWidth=3;
-if(asleep){c.beginPath();c.moveTo(-12,-2);c.lineTo(-4,-2);c.moveTo(4,-2);c.lineTo(12,-2);c.stroke()}
-else for(const sg of[-1,1]){c.beginPath();c.moveTo(sg*12,-6);c.lineTo(sg*3,-1);c.lineTo(sg*11,5);c.closePath();c.fill()}
-if(sc<.4){c.strokeStyle='#000';c.lineWidth=4/sc;c.beginPath();c.arc(0,0,18/sc,0,7);c.stroke()}
-c.restore()}
+/* ---------- collapsing hallways (2 per game) ---------- */
+function collConn(skip){const seen=new Set([rooms[0]]),st=[rooms[0]];
+while(st.length){const x=st.pop();for(let k=0;k<4;k++){if(!x.doors[k])continue;const y=nbr(x,k);if(!y||seen.has(y))continue;
+if(skip.some(e=>(x===e.a&&k===e.d)||(x===e.b&&k===(e.d+2)%4)))continue;seen.add(y);st.push(y)}}return seen.size===rooms.length}
+function pickCollapse(n){coll=[];if(n<=0)return;const c=[];
+for(const r of rooms)for(const d of[1,2]){const b=nbr(r,d);if(b&&r.doors[d]&&b.doors[(d+2)%4]&&r.type!=='stretch'&&b.type!=='stretch')c.push({a:r,d,b,dir:0,tl:Array(8).fill(-1)})}
+c.sort(()=>R()-.5);for(const e of c){if(coll.length>=n)break;if(collConn(coll.concat([e])))coll.push(e)}}
+function updColl(dt){if(!coll.length)return;const wx=cur.px+pl.x,wy=cur.py+pl.y;
+for(const e of coll.slice()){const a=e.a,d=e.d,b=e.b;if(nbr(a,d)!==b||!a.doors[d]||!b.doors[(d+2)%4]){coll.splice(coll.indexOf(e),1);continue}
+const wa=(wx-a.px)*DX[d]+(wy-a.py)*DY[d],wl=Math.abs((wx-a.px)*DY[d]-(wy-a.py)*DX[d]),inH=wa>=236&&wa<=404&&wl<DW+4;
+if(!e.dir&&inH){e.dir=wa<320?1:-1;say('The floor is crumbling!',1.6)}
+if(!e.dir)continue;
+for(let i=0;i<8;i++){const ca=232+22*i+11;if(e.tl[i]<0&&(e.dir>0?wa>ca+45:wa<ca-45))e.tl[i]=tm}
+if(!inH&&e.tl.every(v=>v<0)){e.dir=0;continue}
+if(inH&&pl.flash<=.3){const i=Math.floor((wa-232)/22);if(i>=0&&i<8&&e.tl[i]>=0&&tm-e.tl[i]>=.35){die({k:'fall'});return}}
+const X=e.dir>0?b:a,dd=e.dir>0?(d+2)%4:d;
+if(cur===X&&pl.x*DX[dd]+pl.y*DY[dd]<=E-70&&e.tl.every(v=>v>=0)){a.doors[d]=0;b.doors[(d+2)%4]=0;a.wf=a.ws=b.wf=b.ws=null;S.base=wallsFor(cur.doors,PITCH-2*HB);
+coll.splice(coll.indexOf(e),1);collSealed++;shake(.6,14);say('The hallway collapsed behind you!',2.5)}}}
+function drawColl(c,vw,vh){if(testMode||corr||(shuf&&shuf.ph!=='in'))return;
+for(const e of coll){const a=e.a,d=e.d;if(Math.abs(a.px+DX[d]*320-cam.x)>vw||Math.abs(a.py+DY[d]*320-cam.y)>vh)continue;const hz=DX[d]!==0;
+c.save();c.strokeStyle='#000';c.fillStyle='#000';c.lineCap='round';c.lineJoin='round';
+for(let i=0;i<8;i++){const al=232+22*i,t=e.tl[i],age=t<0?-1:tm-t,w=hz?22:2*DW,h=hz?2*DW:22;let x=a.px+DX[d]*(al+11)-w/2,y=a.py+DY[d]*(al+11)-h/2;
+if(age>=.35){c.save();c.beginPath();c.rect(x,y,w,h);c.clip();c.lineWidth=2;c.beginPath();for(let k=-h;k<w;k+=10){c.moveTo(x+k,y);c.lineTo(x+k+h,y+h)}c.stroke();c.restore();c.lineWidth=4;c.strokeRect(x,y,w,h)}
+else{if(age>=0){x+=(Math.random()-.5)*4;y+=(Math.random()-.5)*4}c.lineWidth=age>=0?3:2;c.setLineDash([5,5]);c.strokeRect(x+1,y+1,w-2,h-2);c.setLineDash([]);
+c.lineWidth=2.5;c.beginPath();if(hz){c.moveTo(x+4,y+h*.2);c.lineTo(x+w*.6,y+h*.4);c.lineTo(x+4,y+h*.6);c.lineTo(x+w*.7,y+h*.85)}else{c.moveTo(x+w*.2,y+4);c.lineTo(x+w*.4,y+h*.6);c.lineTo(x+w*.6,y+4);c.lineTo(x+w*.85,y+h*.7)}c.stroke()}}
+c.restore()}}
+
+/* ---------- lower maze (trapdoor) ---------- */
+function buildLower(){occ=[];res=[];rooms=[];
+for(let y=0;y<GH;y++){occ.push(Array(GW).fill(null));res.push(Array(GW).fill(false))}
+const cells=[[R.i(3,GW-4),R.i(2,GH-3)]],has=(x,y)=>cells.some(q=>q[0]===x&&q[1]===y);
+while(cells.length<17){const q=R.p(cells),d=R.i(0,3),nx=q[0]+DX[d],ny=q[1]+DY[d];if(nx<0||ny<0||nx>=GW||ny>=GH||has(nx,ny))continue;cells.push([nx,ny])}
+for(const q of cells){const r={cx:q[0],cy:q[1],px:q[0]*PITCH,py:q[1]*PITCH,doors:[0,0,0,0],type:'empty',seed:R.i(1,1e9),vis:false,mv:null,wf:null,ws:null,used:0};rooms.push(r);occ[q[1]][q[0]]=r}
+const seen=new Set([rooms[0]]),st=[rooms[0]];
+while(st.length){const r=st[st.length-1];const o=[0,1,2,3].filter(d=>{const n=nbr(r,d);return n&&!seen.has(n)});if(!o.length){st.pop();continue}const d=R.p(o),n=nbr(r,d);r.doors[d]=1;n.doors[(d+2)%4]=1;seen.add(n);st.push(n)}
+for(const r of rooms)for(const d of[1,2]){const n=nbr(r,d);if(n&&!r.doors[d]&&R.c(.5)){r.doors[d]=1;n.doors[(d+2)%4]=1}}
+const start=R.p(rooms),dist=bfs(start);let mx=0;dist.forEach(v=>{if(v>mx)mx=v});
+const far=rooms.filter(r=>dist.get(r)>=Math.max(3,mx*.7)),stairs=R.p(far);
+const ban=['button','maprm','trapdoor','fakeexit','exit','stairs','testhall'],LP=POOL.filter(n=>!ban.includes(n));
+for(const r of rooms)r.type=R.p(LP);start.type='empty';stairs.type='stairs';start.vis=true;
+return{rooms,occ,res,start,stairs,nv:1}}
+function dropDown(tx,ty){if(lowerMode||dying||shuf||corr)return;
+up={rooms,occ,res,cur,S,pl:{x:pl.x,y:pl.y,flash:0},startRoom,exitRoom,mapRev,mapShow,peeks:Array.from(peeks),cam:{x:cam.x,y:cam.y,ls:cam.ls},nv,coll,collSealed,td:[tx,ty],fromTest:testMode};
+testMode=false;
+peeks.clear();if(!low)low=buildLower();else{rooms=low.rooms;occ=low.occ;res=low.res}
+lowerMode=true;cur=low.start;startRoom=cur;exitRoom=low.stairs;mapRev=false;mapShow=0;nv=low.nv;coll=[];corr=null;shuf=null;
+pl={x:0,y:0,flash:0};S=enter(cur,0,0);S.ex=0;S.ey=0;S.grace=1.2;cam.x=cur.px;cam.y=cur.py;cam.ls=Math.log(sN());fade=1;
+say('You fell through a trapdoor! Find the stairs.',3.5)}
+function restoreUp(){const u=up;low.nv=nv;up=null;lowerMode=false;testMode=u.fromTest;peeks.clear();
+rooms=u.rooms;occ=u.occ;res=u.res;cur=u.cur;S=u.S;startRoom=u.startRoom;exitRoom=u.exitRoom;mapRev=u.mapRev;mapShow=u.mapShow;nv=u.nv;coll=u.coll;collSealed=u.collSealed;
+for(const kv of u.peeks)peeks.set(kv[0],kv[1]);return u}
+function climb(){if(!lowerMode||!up)return;const u=restoreUp();
+let dx=-u.td[0],dy=-u.td[1];const l=Math.hypot(dx,dy);if(l<1){dx=0;dy=1}else{dx/=l;dy/=l}
+pl={x:cl(u.td[0]+dx*80,-E+24,E-24),y:cl(u.td[1]+dy*80,-E+24,E-24),flash:0};
+S.peek=false;S.grace=.9;if(S.u)S.u.t=0;cam.x=cur.px+pl.x*.35;cam.y=cur.py+pl.y*.35;cam.ls=Math.log(sN());fade=1;
+say('You climbed the stairs.',2.5)}
 
 /* ---------- player / loop ---------- */
 const keys={};
@@ -505,6 +589,7 @@ parts.push({x:pl.x+ox,y:pl.y+oy,vx,vy,s:sz*1.45,life})}
 const inRoom=Math.abs(pl.x)<E+2&&Math.abs(pl.y)<E+2;
 dying={t:0,parts,kind:kd,cx:pl.x,cy:pl.y,inRoom,sh:(kd==='vapor'||kd==='fall')?0:(kd==='burst'?9:15)};peeks.clear();say('YOU DIED',1.2)}
 function finishDeath(){const d=deaths+1,t=tm;
+if(lowerMode&&up&&up.fromTest){deaths=d;dying=null;restoreUp();toTestStart();pl.flash=.5;shake(.25,6);say('Back at the start of the test hallway',1.6);fade=.6;return}
 if(testMode){deaths=d;dying=null;pl.flash=.5;shake(.25,6);toTestStart();say('Back at the start of the test hallway',1.6);fade=.6;return}
 newGame();deaths=d;tm=t;fade=1;say('A brand new maze forms...',2.5)}
 function goRoom(n){const old=cur,oldS=S;cur=n;if(!n.vis){n.vis=true;nv++}
@@ -540,7 +625,7 @@ else{let mx=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0),my=(keys.
 if(mx&&my){mx*=.7071;my*=.7071}movePl(mx*SPEED*dt,my*SPEED*dt);
 updRoom(S,dt);if(!won&&!corr)checkSwitch();
 if(!shuf&&!corr&&!testMode)updPeeks(dt);
-if(!shuf&&!corr&&!testMode&&!won)updStalker(dt);
+if(!shuf&&!corr&&!testMode&&!won)updColl(dt);
 if(!won&&S.grace<=0&&pl.flash<=0.3){const ins=Math.abs(pl.x)<E+2&&Math.abs(pl.y)<E+2;let dead=S.kill,why=null;
 if(ins||corr){for(const h of S.haz)if(hit(h,pl.x,pl.y,HR)){dead=true;why=h.kill||(h.l?{k:'vapor'}:{k:'burst'});break}}
 if(ins){if(!dead&&S.fk&&S.fk(pl.x,pl.y)){dead=true;why={k:'fall'}}
@@ -583,7 +668,7 @@ for(const r of rooms){if(corr&&r!==cur)continue;if(r!==cur&&!r.hall&&(Math.abs(r
 c.save();c.translate(r.px,r.py);for(const a of w)c.fillRect(a[0],a[1],a[2],a[3]);c.restore()}
 if(testMode&&!corr){c.fillStyle='#000';c.font='bold 22px "Courier New",monospace';c.textAlign='center';for(const r of rooms){if(r.hall)continue;c.fillText(r.type,r.px,470);c.font='bold 14px "Courier New",monospace';c.fillText('#'+(r.testIdx+1),r.px,500);c.font='bold 22px "Courier New",monospace'}}
 if(!moving&&!corr&&!testMode)for(const[n,p]of peeks){c.save();c.translate(n.px,n.py);drawRoom(p);c.restore()}
-drawStalker(c,s);
+drawColl(c,vw,vh);
 c.save();c.translate(cur.px,cur.py);drawRoom(S);
 if(dying){const t=dying.t,kd=dying.kind;
 c.strokeStyle='#000';
@@ -598,6 +683,7 @@ else{
 if(!(pl.flash>0&&Math.floor(pl.flash*24)%2)){c.fillStyle='#fff';c.strokeStyle='#000';c.lineWidth=5;c.fillRect(pl.x-PH,pl.y-PH,2*PH,2*PH);c.strokeRect(pl.x-PH,pl.y-PH,2*PH,2*PH)}
 if(s<.4){c.lineWidth=4/s;c.beginPath();c.arc(pl.x,pl.y,16/s,0,7);c.stroke()}}
 c.restore();
+if(lowerMode&&!testMode){c.setTransform(dpr,0,0,dpr,0,0);const px=W/2+shx+(cur.px+pl.x-cam.x)*s,py=HH/2+shy+(cur.py+pl.y-cam.y)*s,g=c.createRadialGradient(px,py,120*s,px,py,200*s);g.addColorStop(0,'rgba(0,0,0,0)');g.addColorStop(1,'rgba(0,0,0,1)');c.fillStyle=g;c.fillRect(0,0,W,HH)}
 c.setTransform(dpr,0,0,dpr,0,0);
 const fa=dying?cl((dying.t-.75)/.45,0,1):fade;if(fa>0){c.globalAlpha=fa;c.fillStyle='#fff';c.fillRect(0,0,W,HH);c.globalAlpha=1}
 if(!testMode){const cs=10,mx0=W-GW*cs-14,my0=12;c.strokeStyle='#000';c.fillStyle='#000';c.lineWidth=1.5;
@@ -606,7 +692,7 @@ if(mapRev){c.lineWidth=2;for(const r of rooms)for(const d of[1,2]){if(!r.doors[d
 for(const r of rooms){if(!r.vis&&!mapRev)continue;const x=mx0+r.px/PITCH*cs,y=my0+r.py/PITCH*cs;if(r===cur)c.fillRect(x+1,y+1,cs-2,cs-2);else{if(mapRev){c.fillStyle='#fff';c.fillRect(x+2,y+2,cs-4,cs-4);c.fillStyle='#000'}c.strokeRect(x+1.5,y+1.5,cs-3,cs-3)}}
 if(mapRev&&exitRoom&&Math.floor(tm*3)%2===0){const x=mx0+exitRoom.px/PITCH*cs,y=my0+exitRoom.py/PITCH*cs;c.lineWidth=3;c.beginPath();c.moveTo(x,y);c.lineTo(x+cs,y+cs);c.moveTo(x+cs,y);c.lineTo(x,y+cs);c.stroke()}
 if(mapShow>0)drawMapBig()}
-ui.textContent=testMode?('TEST HALLWAY   ROOM: '+(cur.hall?'(hallway)':cur.type)+'   DEATHS '+deaths+'   [E] BACK TO GAME'):('TIME '+Math.floor(tm/60)+':'+String(Math.floor(tm%60)).padStart(2,'0')+'   DEATHS '+deaths+'   ROOMS SEEN '+nv)}
+ui.textContent=testMode?('TEST HALLWAY   ROOM: '+(cur.hall?'(hallway)':cur.type)+'   DEATHS '+deaths+'   [E] BACK TO GAME'):((lowerMode?'LOWER MAZE   ':'')+'TIME '+Math.floor(tm/60)+':'+String(Math.floor(tm%60)).padStart(2,'0')+'   DEATHS '+deaths+'   ROOMS SEEN '+nv)}
 let last=0;function frame(ts){const dt=Math.min(.033,(ts-last)/1000||0);last=ts;if(started&&!won)tick(dt);else camUpd(dt);draw();requestAnimationFrame(frame)}
 window.__IC={TY,types:()=>Object.keys(TY),newGame,test(n){let errs=[];for(const t of Object.keys(TY)){try{for(let k=0;k<n;k++){cur.type=t;cur.doors=[1,1,1,1];cur.used=0;S=enter(cur,k%2?100:-100,0);pl.x=S.ex;pl.y=S.ey;for(let f=0;f<400;f++){pl.x=cl(pl.x+(Math.random()-.5)*8,-200,200);pl.y=cl(pl.y+(Math.random()-.5)*8,-200,200);shuf=null;updRoom(S,.033);for(const h of S.haz)hit(h,pl.x,pl.y,HR);if(S.fk)S.fk(pl.x,pl.y)}draw();shuf=null}}catch(e){errs.push(t+': '+e.message)}}return errs}};
 newGame();requestAnimationFrame(frame);
